@@ -1,0 +1,9 @@
+{
+  "name": "local.windesk.manager",
+  "description": "WinDesk local Windows manager",
+  "path": "WinDeskHost.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://fdmiodpeccglicekolpejijjoajnfhmc/"
+  ]
+}

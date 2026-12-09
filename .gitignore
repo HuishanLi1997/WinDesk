@@ -1,0 +1,11 @@
+# Packaged downloads are distributed through GitHub Releases.
+/WinDesk-*.zip
+*.exe
+*.pdb
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+.DS_Store
+Thumbs.db

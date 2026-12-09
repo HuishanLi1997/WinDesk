@@ -1,0 +1,44 @@
+"use strict";
+function nativeRequest(request) {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.chrome?.runtime?.connectNative) {
+      reject(new Error("请在 Windows 版 Edge 或 Chrome 中，通过已安装的 WinDesk 扩展打开管理台。"));
+      return;
+    }
+    const port = chrome.runtime.connectNative("local.windesk.manager");
+    const rows = [];
+    let settled = false, timer;
+    function finish(error, result) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      port.disconnect();
+      if (error) reject(error); else resolve(result);
+    }
+    function armTimer() {
+      clearTimeout(timer);
+      if (request.op === "createDialog") return;
+      timer = setTimeout(() => finish(new Error("本机组件响应超时。")), request.op === "list" ? 90000 : 180000);
+    }
+    port.onMessage.addListener(message => {
+      armTimer();
+      if (message.type === "rows" && ["list","diskScan"].includes(request.op) && Array.isArray(message.rows)) {
+        rows.push(...message.rows);
+      } else if (message.type === "done") {
+        finish(null, { ...message, rows });
+      } else if (message.type === "error") {
+        finish(Object.assign(new Error(message.message), { code: message.code }));
+      } else {
+        finish(new Error("本机组件返回了无法识别的数据，请重新安装组件。"));
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      const detail = chrome.runtime.lastError?.message;
+      if (!settled) finish(new Error(detail || "本机组件已断开连接。"));
+    });
+    armTimer();
+    try { port.postMessage({ version: "1", ...request }); }
+    catch (error) { finish(error); }
+  });
+}
+

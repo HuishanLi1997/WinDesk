@@ -1,0 +1,9 @@
+* text=auto
+*.cmd text eol=crlf
+*.md text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.cs text eol=lf
+*.png binary
