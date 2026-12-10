@@ -73,6 +73,9 @@ function appDetails(app, sampleTime) {
     ["公司（文件版本）",app.publisher||"待确认"], ["应用 CPU",quantity(app.cpu,"%")],
     ["工作集总和",quantity(app.memory,"MiB")]
   ]);
+  if (app.cpuKnown < app.processes.length) {
+    body.append(el("p","本次有 "+app.cpuKnown+" / "+app.processes.length+" 个进程取得可比较的 CPU 读数，应用占用按这些进程合计。","muted"));
+  }
   const procBody = table(body, ["采样时的进程","启动时间","CPU"]);
   for (const p of app.processes) row(procBody,[p.pid,p.started?stamp(p.started):"未知",quantity(p.cpu,"%")]);
   body.append(el("h3","关联的服务与计划任务"));

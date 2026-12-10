@@ -1,13 +1,13 @@
 # WinDesk 开发指南
 
-WinDesk 1.3 由 Manifest V3 扩展和一个按需启动的 Windows 本机组件组成。浏览器负责图表、筛选、交互确认与本地变更记录。Windows 组件读取系统状态，执行用户选定的操作。
+WinDesk 1.4 由 Manifest V3 扩展和一个按需启动的 Windows 本机组件组成。浏览器负责图表、筛选、交互确认与本地变更记录。Windows 组件读取系统状态，执行用户选定的操作。
 
 ## 从源码运行
 
 在 Windows 10/11 桌面电脑上准备 Edge 或 Chrome，以及系统的 .NET Framework 4.x 编译器。扩展直接加载静态 HTML、CSS 和 JavaScript，无需安装前端依赖。
 
 1. 克隆或下载仓库，将项目保存在固定目录。使用平时运行浏览器的 Windows 账户双击仓库根目录的 `install.cmd`。
-2. 安装程序优先使用 `%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`，其次尝试对应的 `Framework` 路径。它将四个 C# 文件编译成 AnyCPU 程序，再将 `WinDeskHost.exe` 和 `host.json` 放入 `%LOCALAPPDATA%\WinDesk\NativeHost`。
+2. 安装程序优先使用 `%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`，其次尝试对应的 `Framework` 路径。它将 native 目录中的 C# 源文件编译成 AnyCPU 程序，再将 `WinDeskHost.exe` 和 `host.json` 放入 `%LOCALAPPDATA%\WinDesk\NativeHost`。
 3. 在 `edge://extensions` 或 `chrome://extensions` 开启开发者模式，加载仓库中的 `extension` 文件夹。在浏览器工具栏打开 WinDesk。
 4. 编辑扩展后，从扩展管理页点击重新加载，关闭旧工作台并重新打开。编辑 C# 后，先关闭工作台，再运行一次 `install.cmd`。编译器错误直接显示在安装窗口。
 
@@ -22,19 +22,23 @@ WinDesk 1.3 由 Manifest V3 扩展和一个按需启动的 Windows 本机组件�
 | `extension/actions.js`、`history.js` | 操作确认、授权后的单次重试、读回验证、基线比较与恢复设置 |
 | `extension/native.js` | 建立 Native Messaging 端口、汇总分批结果、处理超时或断连 |
 | `native/Host.cs`、`native/Inventory.cs` | 消息协议、任务计划程序 COM、服务清单与控制、进程和设备采样 |
+| `extension/deep-storage.js`、`native/DeepStorage.cs` | 全卷流式扫描、目录索引、分类和分页读取 |
+| `extension/cpu-sampling.js` | 使用相邻主机时间戳和原始计数计算全机及进程 CPU，校验间隔和进程身份 |
 | `native/Creation.cs`、`native/StorageScan.cs` | Windows 创建向导、工作日提醒、限时目录扫描及清理建议 |
 
 仪表盘可见时约每 5 秒采集一次，内存中保留至多 60 个采样点。每个点保存当时 CPU 可读且占用最高的 12 个应用。修改图表时应使用所选采样点的应用列表，避免把旧峰值和新进程混在一起。日历按启用任务的 `next` 排列。事件触发任务可能没有可显示的日期。
 
 ## 一次浏览器请求如何完成
 
-`nativeRequest()` 为每个请求调用 `chrome.runtime.connectNative("local.windesk.manager")`。浏览器创建本机进程，通过标准输入和标准输出交换消息。每帧先写四字节小端长度，再写 UTF-8 JSON 正文。主机限制请求正文最多 65,536 字节，单帧输出最多 1 MiB。调试日志可写标准错误，标准输出仅承载协议帧。
+`nativeRequest()` 为每个请求调用 `chrome.runtime.connectNative("local.windesk.manager")`。浏览器创建本机进程，通过标准输入和标准输出交换消息。每帧先写四字节小端长度，再写 UTF-8 JSON 正文。普通请求正文上限为 64 KiB，读取深层目录的 deepFiles 请求上限为 256 KiB，单帧输出最多 1 MiB。调试日志可写标准错误，标准输出仅承载协议帧。
 
 | 请求 | 参数与响应 |
 | --- | --- |
 | `list` | `kind` 接受 `service`、`task`、`process` 或 `device`。服务和任务使用内部服务名和完整任务路径标识，设备结果含系统和卷两类行。 |
 | `diskScan` | `kind: "device"`，`id` 为选中的本地固定卷标识。返回目录分组及扫描范围。 |
 | `cleanupAdvice` | `kind: "device"`，`id` 为本地固定卷标识。每行含 `kind: "cleanup"`、`category`、`path`、`bytes`、`count`、`partial` 和 `examples`。大小或数量未知时使用 `null`。 |
+| `deepScan` | 设备清单完成帧中 `supportsDeepScan` 为真时可用。发送设备及卷标识，消费 `progress` 和目录聚合行 `deepFolder`。根相对路径为空字符串，取消时断开端口。 |
+| `deepFiles` | 传入同卷相对目录 `path` 和可选的上一页末尾文件名 `after`。返回至多 100 个直属文件的元数据、分类和分页状态。 |
 | `act` | `kind` 为任务或服务，`id` 为目标标识，`action` 为支持的操作。扩展确认具体目标及影响后才发出写请求。 |
 | `createDialog` | 打开本机任务或服务向导。向导由用户选择程序或填写提醒、核对账户与运行方式后提交。成功时终止帧附 `createdId`，取消时可以为空。 |
 
@@ -43,6 +47,8 @@ WinDesk 1.3 由 Manifest V3 扩展和一个按需启动的 Windows 本机组件�
 读取设备清单时，1.3 主机在完成帧中附带布尔值 `supportsCleanup: true`。扩展依据此字段启用清理分析，旧主机可以继续提供原有功能。清理请求接受清单中的卷标识，候选目录由本机组件解析。临时文件与下载大文件使用元数据筛选，回收站使用 Windows Shell 接口，旧版 Windows 安装由系统存储设置核实可清理大小。
 
 临时与下载目录分别以 30,000 项或 4 秒为枚举上限。目录联接、离线文件以及无法读取的项目会触发部分结果。Windows 集成测试会运行安装脚本，通过正式通信协议验证临时文件年龄、目录联接、只读行为与请求参数。可在已安装本机组件的 Windows 开发机上从源码仓库运行 `python tests/storage_cleanup.py`。[Windows 测试记录](https://github.com/HuishanLi1997/WinDesk/actions/workflows/storage-cleanup.yml)
+
+1.4 首次读取设备/进程时原生组件测量约 1 秒。连续请求可以传字符串 `sample: "counter"`，页面按单调时间对累积计数取差值，跨过太长间隔时重新采样。进程按 PID 与启动时间配对，再按逻辑处理器数归一化。整机指标的读数来自 Windows CPU 时间计数，大于 64 个逻辑处理器时使用覆盖所有组的 Processor Information 计数器。频率相关的 CPU Utility 在可用时单独显示。
 
 ## 只读联调与冒烟检查
 
