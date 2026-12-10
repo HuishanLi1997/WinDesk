@@ -22,7 +22,7 @@ function nativeRequest(request) {
     }
     port.onMessage.addListener(message => {
       armTimer();
-      if (message.type === "rows" && ["list","diskScan"].includes(request.op) && Array.isArray(message.rows)) {
+      if (message.type === "rows" && ["list","diskScan","cleanupAdvice"].includes(request.op) && Array.isArray(message.rows)) {
         rows.push(...message.rows);
       } else if (message.type === "done") {
         finish(null, { ...message, rows });

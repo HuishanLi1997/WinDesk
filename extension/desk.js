@@ -7,6 +7,7 @@ const modes={Auto:["auto","自动"],Delayed:["delayed","延迟自动"],Manual:["
 const live={service:[],task:[],process:[],device:[]}, ready=new Set(), samples=[], fav=new Set();
 let section="overview", filters={}, machine="", apiLevel=0, records={events:[],operations:[],baselineAt:null}, since=0, historyOK=false;
 let fullRead=null, resourceRead=null, chosenSample=null, guarded=false, toastTimer;
+let cleanupSupported=false;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls="action"){const b=el("button",text,cls);b.type="button";b.onclick=fn;return b;}
 function card(title){const b=el("section",undefined,"wd-card");b.append(el("h2",title));return b;}
@@ -75,10 +76,11 @@ async function refresh(){
   fullRead=(async()=>{
     $("refresh").disabled=true;if(resourceRead)await resourceRead;
     const sampledAt=Date.now(), kinds=Object.keys(live),outcomes=await Promise.allSettled(kinds.map(getList));
-    const warnings=[],complete={},partial=[];ready.clear();
+    const warnings=[],complete={},partial=[];ready.clear();cleanupSupported=false;
     outcomes.forEach((out,i)=>{
       const k=kinds[i];if(out.status==="rejected"){live[k]=[];warnings.push(typeName[k]+"读取失败 · "+out.reason.message);return;}
       const r=out.value;machine=r.machine;apiLevel=r.apiLevel;ready.add(k);live[k]=r.rows;
+      if(k==="device")cleanupSupported=r.supportsCleanup===true;
       if(r.skipped){warnings.push(typeName[k]+"有 "+r.skipped+" 个项目或目录不可读；只比较可见项目。");partial.push(k);}
       if(k!=="process")complete[k]=r.rows;
     });
@@ -106,6 +108,7 @@ async function sample(){
     const [device,process]=await Promise.allSettled([getList("device"),getList("process")]);
     if(device.status!=="fulfilled"){say("采样中断 · "+device.reason.message);return;}
     live.device=device.value.rows;
+    cleanupSupported=device.value.supportsCleanup===true;
     if(process.status==="fulfilled"){live.process=process.value.rows;ready.add("process");}
     else{live.process=[];ready.delete("process");say("本次进程采样不可用 · "+process.reason.message);}
     addSample();

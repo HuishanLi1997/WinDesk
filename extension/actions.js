@@ -106,7 +106,7 @@ function wizardMenu(){
   const b=dialog("我想让电脑……");
   const options=[["登录后打开程序","task","login"],["定时运行程序","task","schedule"],["每个工作日提醒我备份","task","weekday"]];
   for(const [name,kind,template] of options)b.append(button(name,()=>startWizard(kind,template)));
-  b.append(button("查看谁占满了磁盘",()=>{$("detail").close();go("storage");}));
+  b.append(button("查看磁盘占用与清理建议",()=>{$("detail").close();go("storage");}));
 }
 async function startWizard(kind,template){
   if(guarded)return;

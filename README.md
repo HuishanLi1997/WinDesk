@@ -2,9 +2,9 @@
 
 WinDesk 是运行在 Edge 和 Chrome 中的 Windows 本机管理工具。当电脑突然变慢时，你可以从 CPU 曲线找到当时占用最高的应用，查看它的程序路径和关联任务，再决定只停止这一次，还是改变它今后的启动方式。
 
-**Windows 10 / 11 桌面版** · **Edge / Chrome** · **当前版本 1.2.0**
+**Windows 10 / 11 桌面版** · **Edge / Chrome** · **当前版本 1.3.0**
 
-[下载 Windows 安装包](https://github.com/HuishanLi1997/WinDesk/releases/download/v1.2.0/WinDesk-1.2.0.zip) · [用户手册](docs/USER-GUIDE.md) · [开发指南](docs/DEVELOPMENT.md)
+[下载 Windows 安装包](https://github.com/HuishanLi1997/WinDesk/releases/download/v1.3.0/WinDesk-1.3.0.zip) · [用户手册](docs/USER-GUIDE.md) · [开发指南](docs/DEVELOPMENT.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/1.2/dark.png">
@@ -15,12 +15,12 @@ WinDesk 是运行在 Edge 和 Chrome 中的 Windows 本机管理工具。当电�
 
 ## 第一次打开
 
-1. 下载并完整解压发布页中的 **WinDesk-1.2.0.zip**，保留解压后的目录。[版本与下载](https://github.com/HuishanLi1997/WinDesk/releases/tag/v1.2.0)
+1. 下载并完整解压发布页中的 **WinDesk-1.3.0.zip**，保留解压后的目录。[版本与下载](https://github.com/HuishanLi1997/WinDesk/releases/tag/v1.3.0)
 2. 用平时打开浏览器的 Windows 账户双击 `install.cmd`。脚本使用系统的 .NET Framework 4.x 编译器编译随包 C# 源码，并为当前账户注册本机组件。
 3. 在 Edge 打开 `edge://extensions`，或在 Chrome 打开 `chrome://extensions`。开启开发者模式，点击「加载解压缩的扩展」，选择解压包里的 `extension` 文件夹。
 4. 从工具栏打开 WinDesk。首页显示设备名和清单更新时间后，就可以查看 CPU 采样、打开任务详情或扫描磁盘。
 
-**从 1.1 升级到 1.2** 时，关闭工作台，将新版 `extension` 文件夹覆盖到原位置，在扩展管理页点击「重新加载」。1.2 可继续使用 1.1 的本机组件。安装报错、权限提示及卸载步骤见[用户手册](docs/USER-GUIDE.md)。
+**从旧版升级到 1.3** 时，关闭 WinDesk 工作台，把新版完整解压到原位置，运行新版 `install.cmd` 更新本机组件，再到扩展管理页点击「重新加载」。清理分析需要新版组件。[安装与故障排查](docs/USER-GUIDE.md)
 
 ## 可以用它做什么
 
@@ -31,6 +31,7 @@ WinDesk 是运行在 Edge 和 Chrome 中的 Windows 本机管理工具。当电�
 | 只停这一次，还是下次也暂停？ | 系统服务 / 计划任务 → 项目详情 | 分别控制运行状态和启动设置。确认页说明目标与影响，提交后重新读取 Windows 状态。 |
 | 如何在工作日提醒我备份？ | 我想让电脑…… → 每个工作日提醒我备份 | 在 Windows 向导中设置时间和提醒内容。类似向导也能在登录后或指定时间打开程序。 |
 | 哪个目录占满了磁盘？ | 存储空间 → 扫描此卷 | 对本地固定卷做限时只读扫描，按已读文件的逻辑大小列出占用靠前的目录，并显示跳过项和扫描范围。 |
+| C 盘有哪些文件可以清理？ | 存储空间 → 选择 C 盘 → 分析清理建议 | 查看较旧的临时文件、回收站、下载目录中的大文件及旧版 Windows 安装。每类提供核对方法，文件由你在 Windows 中处理。 |
 | 最近设备改了什么，还能恢复吗？ | 设备变更 | 查看服务或任务增减、触发条件及启动设置变化。对已核实、仍与记录相符的设置，可以恢复原值。 |
 
 ### 试一次从发现到恢复
@@ -54,4 +55,4 @@ WinDesk 是运行在 Edge 和 Chrome 中的 Windows 本机管理工具。当电�
 | [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | 常用操作、历史保存、权限问题及故障排查 |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 从源码运行、通信协议、本机组件编译与联调检查 |
 
-1.2 的界面流程已在真实 Chrome 加载扩展并连接测试主机的环境中验证，覆盖主题持久化、CPU 峰值、日历与主机断连。Windows 真机上的任务触发、服务注册及 UAC 弹窗仍待现场验证。
+1.3 的清理建议已在 Chrome 加载扩展并连接测试主机的环境中验证，覆盖多卷切换、部分结果、旧组件及失败重试。Windows Server 2022 自动化测试安装了本机组件，并验证它可识别较旧的临时文件、跳过目录联接且保留原文件。Windows 10/11 桌面环境中的系统清理与回退选项需以设备实际显示为准。[Windows 测试记录](https://github.com/HuishanLi1997/WinDesk/actions/workflows/storage-cleanup.yml)

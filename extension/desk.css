@@ -286,6 +286,15 @@ input::placeholder { color: var(--mute); }
 .wd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .wd-row { width: 100%; margin-top: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
 .wd-row small { flex: none; color: var(--sub); font-size: .875rem; }
+.cleanup-heading, .cleanup-item li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 14px; }
+#cleanup-analysis > .muted { display: block; }
+.cleanup-item { display: grid; gap: 5px; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.cleanup-item h3 { font-size: 1.0625rem; }
+.cleanup-item strong { font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.cleanup-item summary { width: fit-content; color: var(--accent); }
+.cleanup-item ul { margin: 6px 0 0; padding: 0; }
+.cleanup-item li { padding: 3px 0; color: var(--sub); font-size: .9375rem; }
+.cleanup-help { padding: 9px 12px; border-radius: 7px; background: var(--faint); color: var(--sub); font-size: .9375rem; }
 .wd-readout { display: flex; align-items: baseline; gap: 6px; }
 .wd-readout b { font: 540 clamp(2.125rem, 4vw, 3.5rem)/1.25 "Segoe UI", Inter, sans-serif; font-variant-numeric: tabular-nums; }
 .wd-readout small, .wd-pills span { color: var(--sub); }

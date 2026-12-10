@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "WinDesk · 本机管理台",
-  "version": "1.2.0",
-  "description": "查看本机应用与资源，管理服务和计划任务，跟踪设备变更并恢复启动设置。",
+  "version": "1.3.0",
+  "description": "查看本机应用与资源，分析磁盘清理建议，管理服务和计划任务，跟踪设备变更并恢复启动设置。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl615ilg6T3UaD64uHEMUUEfL6g7DRv5maUoFDXgZ2CsZD9gEGp/HwL4yDE/ZxnLCz9mz6l0rmCLAd8t4jZoDcTSOkd+C2FUGiS/w4pdF3ts95NRkO2mSTMLIaAafzgp2N4D5Bauopz3Ci9NRmV5dKbNcaY6GPdLnTT3p8eLUwmNDmhizZ6lO8jCilapcN7fT1ngyys6FAjMVa67KvzXMp8r6FGBsprsJxLX+m/yDBfE3QByvN5LrZ8HwbRNlsD74m+Fmu7SJu2RiflvPoulYSK/vQ/EcHT0h27wyzeigCDX4u7DVAqTzQIaPeKl/BipRDbJkaaF1vdFr2fokeCgvewIDAQAB",
   "permissions": [
     "nativeMessaging",

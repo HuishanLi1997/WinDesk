@@ -1,6 +1,6 @@
 # WinDesk 开发指南
 
-WinDesk 1.2 由 Manifest V3 扩展和一个按需启动的 Windows 本机组件组成。浏览器负责图表、筛选、交互确认与本地变更记录。Windows 组件读取系统状态，执行用户选定的操作。
+WinDesk 1.3 由 Manifest V3 扩展和一个按需启动的 Windows 本机组件组成。浏览器负责图表、筛选、交互确认与本地变更记录。Windows 组件读取系统状态，执行用户选定的操作。
 
 ## 从源码运行
 
@@ -22,7 +22,7 @@ WinDesk 1.2 由 Manifest V3 扩展和一个按需启动的 Windows 本机组件�
 | `extension/actions.js`、`history.js` | 操作确认、授权后的单次重试、读回验证、基线比较与恢复设置 |
 | `extension/native.js` | 建立 Native Messaging 端口、汇总分批结果、处理超时或断连 |
 | `native/Host.cs`、`native/Inventory.cs` | 消息协议、任务计划程序 COM、服务清单与控制、进程和设备采样 |
-| `native/Creation.cs`、`native/StorageScan.cs` | Windows 创建向导、工作日提醒、限时目录扫描 |
+| `native/Creation.cs`、`native/StorageScan.cs` | Windows 创建向导、工作日提醒、限时目录扫描及清理建议 |
 
 仪表盘可见时约每 5 秒采集一次，内存中保留至多 60 个采样点。每个点保存当时 CPU 可读且占用最高的 12 个应用。修改图表时应使用所选采样点的应用列表，避免把旧峰值和新进程混在一起。日历按启用任务的 `next` 排列。事件触发任务可能没有可显示的日期。
 
@@ -34,10 +34,15 @@ WinDesk 1.2 由 Manifest V3 扩展和一个按需启动的 Windows 本机组件�
 | --- | --- |
 | `list` | `kind` 接受 `service`、`task`、`process` 或 `device`。服务和任务使用内部服务名和完整任务路径标识，设备结果含系统和卷两类行。 |
 | `diskScan` | `kind: "device"`，`id` 为选中的本地固定卷标识。返回目录分组及扫描范围。 |
+| `cleanupAdvice` | `kind: "device"`，`id` 为本地固定卷标识。每行含 `kind: "cleanup"`、`category`、`path`、`bytes`、`count`、`partial` 和 `examples`。大小或数量未知时使用 `null`。 |
 | `act` | `kind` 为任务或服务，`id` 为目标标识，`action` 为支持的操作。扩展确认具体目标及影响后才发出写请求。 |
 | `createDialog` | 打开本机任务或服务向导。向导由用户选择程序或填写提醒、核对账户与运行方式后提交。成功时终止帧附 `createdId`，取消时可以为空。 |
 
 扩展自动在请求中加入字符串字段 `version: "1"`。主机可以先发送多条 `type: "rows"`，最后用 `type: "done"` 返回设备名、跳过数量与数字 `apiLevel: 2`。失败以 `type: "error"` 携带 `code` 和 `message`；其中 `access` 表示权限不足，`cancel` 表示授权已取消。上述两个版本字段与扩展发布版本分别维护。[协议实现](../extension/native.js) · [主机分派入口](../native/Host.cs)
+
+读取设备清单时，1.3 主机在完成帧中附带布尔值 `supportsCleanup: true`。扩展依据此字段启用清理分析，旧主机可以继续提供原有功能。清理请求接受清单中的卷标识，候选目录由本机组件解析。临时文件与下载大文件使用元数据筛选，回收站使用 Windows Shell 接口，旧版 Windows 安装由系统存储设置核实可清理大小。
+
+临时与下载目录分别以 30,000 项或 4 秒为枚举上限。目录联接、离线文件以及无法读取的项目会触发部分结果。Windows 集成测试会运行安装脚本，通过正式通信协议验证临时文件年龄、目录联接、只读行为与请求参数。可在已安装本机组件的 Windows 开发机上从源码仓库运行 `python tests/storage_cleanup.py`。[Windows 测试记录](https://github.com/HuishanLi1997/WinDesk/actions/workflows/storage-cleanup.yml)
 
 ## 只读联调与冒烟检查
 
