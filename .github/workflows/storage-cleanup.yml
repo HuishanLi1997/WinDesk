@@ -1,0 +1,23 @@
+name: Windows storage cleanup checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - native/**
+      - install.cmd
+      - tests/storage_cleanup.py
+      - .github/workflows/storage-cleanup.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the packaged native host
+        shell: cmd
+        run: call install.cmd <NUL
+      - name: Check cleanup advice on a local fixed volume
+        run: python tests/storage_cleanup.py

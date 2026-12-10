@@ -81,6 +81,10 @@ internal static partial class Host
                     if (kind != "device") throw new InvalidDataException("只能扫描本机磁盘。");
                     ScanDrive(Field(request, "id"));
                     break;
+                case "cleanupAdvice":
+                    if (kind != "device") throw new InvalidDataException("只能分析本机磁盘。");
+                    CleanupAdvice(Field(request, "id"));
+                    break;
                 case "createDialog":
                     if (!managedItem) throw new InvalidDataException("此项目类型不支持创建。");
                     createdId = ShowCreation(kind, Field(request, "template"), args);
@@ -93,7 +97,7 @@ internal static partial class Host
                     break;
                 default: throw new InvalidDataException("未知的请求。");
             }
-            Send(new { type = "done", skipped = skipped, machine = Environment.MachineName, apiLevel = 2, createdId = createdId });
+            Send(new { type = "done", skipped = skipped, machine = Environment.MachineName, apiLevel = 2, supportsCleanup = true, createdId = createdId });
         }
         catch (Exception e)
         {
