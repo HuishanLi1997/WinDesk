@@ -55,9 +55,11 @@ internal static partial class Host
         {
             Stream input = Console.OpenStandardInput();
             int size = BitConverter.ToInt32(ReadBytes(input, 4), 0);
-            if (size < 2 || size > 65536) throw new InvalidDataException("无效的请求长度。");
+            // A UTF-8 or JSON-escaped Windows long path can use more than 64 KiB.
+            if (size < 2 || size > 262144) throw new InvalidDataException("无效的请求长度。");
             var request = Json.Deserialize<Dictionary<string, object>>(Utf8.GetString(ReadBytes(input, size)));
             if (request == null || Field(request, "version") != "1") throw new InvalidDataException("组件版本不匹配，请重新安装 WinDesk。");
+            if (size > 65536 && Field(request, "op") != "deepFiles") throw new InvalidDataException("无效的请求长度。");
             string kind = Field(request, "kind");
             bool managedItem = kind == "task" || kind == "service";
             string createdId = null;
@@ -72,14 +74,22 @@ internal static partial class Host
                     };
                     if (kind == "task") skipped = ListTasks(add);
                     else if (kind == "service") ListServices(add);
-                    else if (kind == "process") ListProcesses(add);
-                    else if (kind == "device") skipped = ListDevice(add);
+                    else if (kind == "process") ListProcesses(add, Field(request, "sample") == "counter");
+                    else if (kind == "device") skipped = ListDevice(add, Field(request, "sample") == "counter");
                     else throw new InvalidDataException("未知的项目类型。");
                     if (batch.Count > 0) Send(new { type = "rows", rows = batch });
                     break;
                 case "diskScan":
                     if (kind != "device") throw new InvalidDataException("只能扫描本机磁盘。");
                     ScanDrive(Field(request, "id"));
+                    break;
+                case "deepScan":
+                    if (kind != "device") throw new InvalidDataException("只能分析本机磁盘。");
+                    DeepStorage.Scan(Field(request, "id"));
+                    break;
+                case "deepFiles":
+                    if (kind != "device") throw new InvalidDataException("只能读取本机目录。");
+                    DeepStorage.Files(Field(request, "id"), Field(request, "path"), Field(request, "after"));
                     break;
                 case "cleanupAdvice":
                     if (kind != "device") throw new InvalidDataException("只能分析本机磁盘。");
@@ -97,7 +107,7 @@ internal static partial class Host
                     break;
                 default: throw new InvalidDataException("未知的请求。");
             }
-            Send(new { type = "done", skipped = skipped, machine = Environment.MachineName, apiLevel = 2, supportsCleanup = true, createdId = createdId });
+            Send(new { type = "done", skipped = skipped, machine = Environment.MachineName, apiLevel = 2, supportsCleanup = true, supportsDeepScan = true, createdId = createdId });
         }
         catch (Exception e)
         {

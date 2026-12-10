@@ -295,6 +295,20 @@ input::placeholder { color: var(--mute); }
 .cleanup-item ul { margin: 6px 0 0; padding: 0; }
 .cleanup-item li { padding: 3px 0; color: var(--sub); font-size: .9375rem; }
 .cleanup-help { padding: 9px 12px; border-radius: 7px; background: var(--faint); color: var(--sub); font-size: .9375rem; }
+.deep-current, .deep-contents { display: block; margin-top: 8px; }
+.deep-current, .deep-location strong, .deep-contents .link { overflow-wrap: anywhere; }
+.deep-current { color: var(--sub); font-family: var(--mono); }
+.deep-toolbar, .deep-location, .deep-paging, .deep-section-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 14px 0 10px; }
+.deep-toolbar input { flex: 1 1 240px; min-width: 0; }
+.deep-location strong { font: 600 1rem/1.6 var(--mono); }
+.deep-section-head { justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--line); }
+.deep-contents .tablebox { margin-top: 10px; }
+.deep-contents .link { max-width: 100%; text-align: left; }
+.deep-contents .tablebox td:first-child { width: 46%; }
+.deep-contents .tablebox td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.deep-file-hint summary { width: max-content; color: var(--accent); }
+.deep-file-hint p { margin-top: 6px; color: var(--sub); }
+.deep-paging { justify-content: flex-end; font-size: .9375rem; }
 .wd-readout { display: flex; align-items: baseline; gap: 6px; }
 .wd-readout b { font: 540 clamp(2.125rem, 4vw, 3.5rem)/1.25 "Segoe UI", Inter, sans-serif; font-variant-numeric: tabular-nums; }
 .wd-readout small, .wd-pills span { color: var(--sub); }

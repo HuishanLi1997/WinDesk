@@ -8,6 +8,7 @@ const live={service:[],task:[],process:[],device:[]}, ready=new Set(), samples=[
 let section="overview", filters={}, machine="", apiLevel=0, records={events:[],operations:[],baselineAt:null}, since=0, historyOK=false;
 let fullRead=null, resourceRead=null, chosenSample=null, guarded=false, toastTimer;
 let cleanupSupported=false;
+let deepSupported=false;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls="action"){const b=el("button",text,cls);b.type="button";b.onclick=fn;return b;}
 function card(title){const b=el("section",undefined,"wd-card");b.append(el("h2",title));return b;}
@@ -58,16 +59,18 @@ function render(){
   else inventoryPage(area);
 }
 async function getList(kind){
-  const r=await nativeRequest({op:"list",kind});
+  const continued=cpuSampling.canContinue(kind,machine);
+  const r=await nativeRequest(continued?{op:"list",kind,sample:"counter"}:{op:"list",kind});
   if(r.apiLevel!==2)throw Error("请使用本版 install.cmd 更新本机组件，并重新加载扩展。");
   if(machine&&machine!==r.machine)throw Error("设备名称已变化，请重新打开管理台。");
+  cpuSampling.apply(kind,r,continued);
   return r;
 }
 function addSample(){
   const system=live.device.find(x=>x.kind==="system");
   if(!system||!ready.has("device"))return;
   const apps=ready.has("process")?groupApps(live.process):[];
-  samples.push({time:Date.now(),system,apps:apps.filter(a=>a.cpu!==null).sort((a,b)=>b.cpu-a.cpu).slice(0,12)});
+  samples.push({time:system.cpuAt||Date.now(),processTime:live.process[0]?.cpuAt,system,apps:apps.filter(a=>a.cpu!==null).sort((a,b)=>b.cpu-a.cpu).slice(0,12)});
   if(samples.length>60)samples.shift();
 
 }
@@ -76,11 +79,12 @@ async function refresh(){
   fullRead=(async()=>{
     $("refresh").disabled=true;if(resourceRead)await resourceRead;
     const sampledAt=Date.now(), kinds=Object.keys(live),outcomes=await Promise.allSettled(kinds.map(getList));
-    const warnings=[],complete={},partial=[];ready.clear();cleanupSupported=false;
+    const warnings=[],complete={},partial=[];ready.clear();cleanupSupported=false;deepSupported=false;
     outcomes.forEach((out,i)=>{
       const k=kinds[i];if(out.status==="rejected"){live[k]=[];warnings.push(typeName[k]+"读取失败 · "+out.reason.message);return;}
       const r=out.value;machine=r.machine;apiLevel=r.apiLevel;ready.add(k);live[k]=r.rows;
       if(k==="device")cleanupSupported=r.supportsCleanup===true;
+      if(k==="device")deepSupported=r.supportsDeepScan===true;
       if(r.skipped){warnings.push(typeName[k]+"有 "+r.skipped+" 个项目或目录不可读；只比较可见项目。");partial.push(k);}
       if(k!=="process")complete[k]=r.rows;
     });
@@ -109,12 +113,14 @@ async function sample(){
     if(device.status!=="fulfilled"){say("采样中断 · "+device.reason.message);return;}
     live.device=device.value.rows;
     cleanupSupported=device.value.supportsCleanup===true;
+    deepSupported=device.value.supportsDeepScan===true;
     if(process.status==="fulfilled"){live.process=process.value.rows;ready.add("process");}
     else{live.process=[];ready.delete("process");say("本次进程采样不可用 · "+process.reason.message);}
     addSample();
     $("processCount").textContent=ready.has("process")?live.process.length+" 个进程":"";
     if(!guarded&&!$("detail").open){
       if(section==="overview")renderDashboard($("workspace"));
+      else if(section==="process")refreshProcessTable?.();
       else if(section==="performance"&&!chosenSample&&!$("workspace").contains(document.activeElement))render();
     }
   })().finally(()=>{resourceRead=null;});

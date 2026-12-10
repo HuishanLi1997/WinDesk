@@ -71,7 +71,7 @@ function buildDashboard(area) {
 
   function updateMetrics() {
     const system = live.device.find(r => r.kind === "system");
-    metric("cpu", system?.cpu, "当前 CPU 利用率");
+    metric("cpu", system?.cpu, cpuWindow(system));
     const memoryAvailable = Number.isFinite(system?.memUsed) && system.memTotal > 0;
     metric("memory", memoryAvailable ? 100 * system.memUsed / system.memTotal : null,
       memoryAvailable ? quantity(system.memUsed, "").trim() + " / " + quantity(system.memTotal, "GiB") : "暂无内存数据");
@@ -175,11 +175,11 @@ function createDashboardCurve(root) {
   function updateRank(sample) {
     if (rankedSample === sample && rank.childElementCount) return;
     rankedSample=sample;rank.replaceChildren();
-    ranksAt.textContent=sample ? clock(sample.time)+" · 按 CPU 排序" : "按 CPU 排序";
+    ranksAt.textContent=sample ? clock(sample.processTime||sample.time)+" · 按 CPU 排序" : "按 CPU 排序";
     const apps=sample?.apps || [];
     if (!apps.length) { rank.append(el("p","本次采样暂无可核实的进程排名。","meta")); return; }
     for (const app of apps.slice(0,4)) {
-      const b=button("",()=>appDetails(app,sample.time),"rankrow");
+      const b=button("",()=>appDetails(app,sample.processTime||sample.time),"rankrow");
       const bar=el("span",undefined,"bar"),fill=el("i");
       fill.style.width=Math.min(100,100*app.cpu/(apps[0].cpu||1))+"%";bar.append(fill);
       b.append(el("b",app.name),bar,el("span",quantity(app.cpu,"%"),"pct"));rank.append(b);

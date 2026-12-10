@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 
-def request(host, env, **fields):
+def request(host, env, *, progress=None, **fields):
     origin = "chrome-extension://fdmiodpeccglicekolpejijjoajnfhmc/"
     body = json.dumps({"version": "1", **fields}).encode()
     result = subprocess.run(
@@ -22,7 +22,10 @@ def request(host, env, **fields):
         length, = struct.unpack("<I", data[:4])
         frame = json.loads(data[4:4 + length])
         data = data[4 + length:]
-        if frame["type"] == "rows":
+        if frame["type"] == "progress":
+            if progress is not None:
+                progress.append(frame)
+        elif frame["type"] == "rows":
             rows.extend(frame["rows"])
         else:
             assert not data

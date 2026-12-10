@@ -8,7 +8,7 @@ if not exist "%compiler%" goto missing
 if not exist "%dest%\" mkdir "%dest%"
 if not exist "%dest%\" goto failed
 set "tempExe=%dest%\build-%RANDOM%-%RANDOM%.exe"
-"%compiler%" /nologo /optimize+ /platform:anycpu /target:exe /codepage:65001 /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:Microsoft.CSharp.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Xml.dll /out:"%tempExe%" "%~dp0native\Host.cs" "%~dp0native\Creation.cs" "%~dp0native\Inventory.cs" "%~dp0native\StorageScan.cs"
+"%compiler%" /nologo /optimize+ /platform:anycpu /target:exe /codepage:65001 /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:Microsoft.CSharp.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Xml.dll /out:"%tempExe%" "%~dp0native\Host.cs" "%~dp0native\Creation.cs" "%~dp0native\Inventory.cs" "%~dp0native\StorageScan.cs" "%~dp0native\DeepStorage.cs"
 if errorlevel 1 goto failed
 move /y "%tempExe%" "%dest%\WinDeskHost.exe" >nul
 if errorlevel 1 goto failed

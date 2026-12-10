@@ -14,7 +14,7 @@ using Microsoft.Win32;
 
 internal static partial class Host
 {
-    const int SampleMilliseconds = 350;
+    const int SampleMilliseconds = 1000;
     const double MiB = 1024.0 * 1024.0;
     const double GiB = MiB * 1024.0;
 
@@ -280,27 +280,46 @@ internal static partial class Host
         catch (ArgumentException) { return ""; }
     }
 
-    static void ListProcesses(Action<object> add)
+    static double ClockMilliseconds()
     {
-        var watch = Stopwatch.StartNew();
+        return Stopwatch.GetTimestamp() * (1000.0 / Stopwatch.Frequency);
+    }
+
+    static long UtcMilliseconds()
+    {
+        return (DateTime.UtcNow.Ticks - 621355968000000000L) / TimeSpan.TicksPerMillisecond;
+    }
+
+    static void ListProcesses(Action<object> add, bool snapshotOnly)
+    {
         var first = new Dictionary<int, ProcessReading>();
-        foreach (var p in ProcessSnapshot()) first[p.Pid] = p;
-        double firstAt = watch.Elapsed.TotalSeconds / 2;
-        Thread.Sleep(SampleMilliseconds);
-        double beforeSecond = watch.Elapsed.TotalSeconds;
+        double firstAt = ClockMilliseconds();
+        if (!snapshotOnly)
+        {
+            foreach (var p in ProcessSnapshot()) first[p.Pid] = p;
+            firstAt = (firstAt + ClockMilliseconds()) / 2;
+            Thread.Sleep(SampleMilliseconds);
+        }
+        double beforeSecond = ClockMilliseconds();
         var second = ProcessSnapshot();
-        double elapsed = (beforeSecond + watch.Elapsed.TotalSeconds) / 2 - firstAt;
-        double capacity = elapsed * TimeSpan.TicksPerSecond * GetActiveProcessorCount(0xffff);
+        double afterSecond = ClockMilliseconds();
+        double observed = (beforeSecond + afterSecond) / 2;
+        long observedUtc = UtcMilliseconds() - (long)(afterSecond - observed);
+        uint processors = GetActiveProcessorCount(0xffff);
+        double capacity = (observed - firstAt) * TimeSpan.TicksPerMillisecond * processors;
         foreach (var p in second)
         {
             ProcessReading old;
             double? cpu = null;
             if (p.Creation.Length > 0 && first.TryGetValue(p.Pid, out old) && old.Creation == p.Creation
                 && old.Ticks.HasValue && p.Ticks.HasValue && p.Ticks.Value >= old.Ticks.Value && capacity > 0)
-                cpu = Math.Round(Math.Min(100, (p.Ticks.Value - old.Ticks.Value) / capacity * 100), 1);
+                cpu = Math.Min(100, (p.Ticks.Value - old.Ticks.Value) / capacity * 100);
             FileVersionInfo info = VersionFor(p.Path);
             add(new { kind = "process", id = p.Pid.ToString(CultureInfo.InvariantCulture), pid = p.Pid, name = p.Name,
-                path = p.Path, publisher = info == null ? "" : Shorten(info.CompanyName), cpu = cpu, memory = p.Memory, started = ProcessStart(p.Creation) });
+                path = p.Path, publisher = info == null ? "" : Shorten(info.CompanyName), cpu = cpu, memory = p.Memory, started = ProcessStart(p.Creation),
+                cpuTicks = p.Ticks.HasValue ? p.Ticks.Value.ToString(CultureInfo.InvariantCulture) : null,
+                cpuClockMs = observed, cpuAt = observedUtc, cpuWindowMs = snapshotOnly ? (double?)null : observed - firstAt,
+                logicalProcessors = processors });
         }
     }
 
@@ -320,23 +339,67 @@ internal static partial class Host
         return null;
     }
 
-    static int ListDevice(Action<object> add)
+    sealed class SystemCpuReading
     {
-        long idle1, kernel1, user1, idle2, kernel2, user2;
-        bool valid = GetSystemTimes(out idle1, out kernel1, out user1);
-        Thread.Sleep(SampleMilliseconds);
-        valid = GetSystemTimes(out idle2, out kernel2, out user2) && valid;
-        long total = kernel2 - kernel1 + user2 - user1;
-        // GetSystemTimes is scoped to the caller's group on machines with more than 64 logical processors.
-        double? cpu = valid && total > 0 && GetActiveProcessorCount(0xffff) <= 64 ?
-            (double?)Math.Round(Math.Max(0, Math.Min(100, 100.0 * (total - (idle2 - idle1)) / total)), 1) : null;
-        if (!cpu.HasValue)
+        public long Idle, Total;
+        public string Source;
+        public double At;
+    }
+
+    static SystemCpuReading ReadSystemCpu(uint processors)
+    {
+        long idle, kernel, user;
+        if (processors > 0 && processors <= 64 && GetSystemTimes(out idle, out kernel, out user))
+            return new SystemCpuReading { Idle = idle, Total = kernel + user, Source = "systemTimes", At = ClockMilliseconds() };
+
+        // GetSystemTimes covers only one processor group. The WMI _Total instance spans all groups.
+        const string query = "SELECT PercentProcessorTime,Timestamp_Sys100NS FROM Win32_PerfRawData_Counters_ProcessorInformation WHERE Name='_Total'";
+        try
+        {
+            using (var search = new ManagementObjectSearcher(@"root\cimv2", query))
+            using (var results = search.Get())
+                foreach (ManagementObject row in results)
+                using (row)
+                {
+                    if (row["PercentProcessorTime"] == null || row["Timestamp_Sys100NS"] == null) continue;
+                    return new SystemCpuReading { Idle = Convert.ToInt64(row["PercentProcessorTime"]),
+                        Total = Convert.ToInt64(row["Timestamp_Sys100NS"]), Source = "processorInformation", At = ClockMilliseconds() };
+                }
+        }
+        catch (Exception e) { if (!(e is ManagementException) && !Inaccessible(e)) throw; }
+        return null;
+    }
+
+    static int ListDevice(Action<object> add, bool snapshotOnly)
+    {
+        uint processors = GetActiveProcessorCount(0xffff);
+        SystemCpuReading first = null;
+        if (!snapshotOnly) { first = ReadSystemCpu(processors); Thread.Sleep(SampleMilliseconds); }
+        SystemCpuReading current = ReadSystemCpu(processors);
+        long observedUtc = UtcMilliseconds();
+        double? cpu = null, window = null;
+        if (first != null && current != null && first.Source == current.Source)
+        {
+            long elapsed = current.Total - first.Total, idle = current.Idle - first.Idle;
+            if (elapsed > 0 && idle >= 0 && idle <= elapsed)
+            {
+                cpu = Math.Round(100.0 * (elapsed - idle) / elapsed, 1);
+                window = current.At - first.At;
+            }
+        }
+        if (current == null)
             cpu = PerformanceValue("SELECT PercentProcessorTime FROM Win32_PerfFormattedData_Counters_ProcessorInformation WHERE Name='_Total'", "PercentProcessorTime", 1);
+        double? utility = PerformanceValue("SELECT PercentProcessorUtility FROM Win32_PerfFormattedData_Counters_ProcessorInformation WHERE Name='_Total'", "PercentProcessorUtility", 1);
         double? disk = PerformanceValue("SELECT DiskBytesPersec FROM Win32_PerfFormattedData_PerfDisk_PhysicalDisk WHERE Name='_Total'", "DiskBytesPersec", MiB);
         var memory = new MemoryStatus();
         memory.Length = (uint)Marshal.SizeOf(typeof(MemoryStatus));
         if (!GlobalMemoryStatusEx(ref memory)) throw new Win32Exception(Marshal.GetLastWin32Error());
-        add(new { kind = "system", cpu = cpu, diskRate = disk, memUsed = Math.Round((memory.Physical - memory.AvailablePhysical) / GiB, 2),
+        add(new { kind = "system", cpu = cpu, cpuUtility = utility, cpuAt = observedUtc, cpuWindowMs = window,
+                  cpuClockMs = current == null ? (double?)null : current.At, logicalProcessors = processors,
+                  cpuSource = current == null ? "formattedCounter" : current.Source,
+                  cpuIdle = current == null ? null : current.Idle.ToString(CultureInfo.InvariantCulture),
+                  cpuTotal = current == null ? null : current.Total.ToString(CultureInfo.InvariantCulture),
+                  diskRate = disk, memUsed = Math.Round((memory.Physical - memory.AvailablePhysical) / GiB, 2),
                   memTotal = Math.Round(memory.Physical / GiB, 2) });
         int skipped = 0;
         foreach (DriveInfo drive in DriveInfo.GetDrives())

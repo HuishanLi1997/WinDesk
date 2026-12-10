@@ -1,4 +1,4 @@
-name: Windows storage cleanup checks
+name: Windows storage and CPU checks
 on:
   push:
     branches: [main]
@@ -6,6 +6,10 @@ on:
       - native/**
       - install.cmd
       - tests/storage_cleanup.py
+      - tests/deep_storage.py
+      - tests/cpu_sampling.py
+      - tests/cpu_sampling.cjs
+      - extension/cpu-sampling.js
       - .github/workflows/storage-cleanup.yml
   workflow_dispatch:
 permissions:
@@ -21,3 +25,9 @@ jobs:
         run: call install.cmd <NUL
       - name: Check cleanup advice on a local fixed volume
         run: python tests/storage_cleanup.py
+      - name: Check full-volume analysis and paged file metadata
+        run: python tests/deep_storage.py
+      - name: Check successive CPU samples and process identity
+        run: node tests/cpu_sampling.cjs
+      - name: Compare native CPU readings with Windows counters
+        run: python tests/cpu_sampling.py

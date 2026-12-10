@@ -61,6 +61,11 @@ function quantity(n, unit) {
   return Number.isFinite(n) ? n.toLocaleString("zh-CN",{maximumFractionDigits:2})+" "+unit : "—";
 }
 
+function cpuWindow(system) {
+  if (system?.cpuWindowMs > 0) return (system.cpuWindowMs/1000).toLocaleString("zh-CN",{maximumFractionDigits:1})+" 秒平均";
+  return system?.cpuSource === "formattedCounter" ? "Windows 性能计数器" : "整机忙碌时间";
+}
+
 function appDetails(app, sampleTime) {
   const body = dialog(app.name);
   fields(body, [
@@ -100,15 +105,18 @@ function appDetails(app, sampleTime) {
   }
 }
 
+let refreshProcessTable = null;
 function processPage(area) {
   const box=card("按可执行文件归组"), tools=el("div",undefined,"toolbar");
-  const apps=groupApps(live.process), sampledAt=samples.at(-1)?.time||Date.now();
+  const status=el("p",undefined,"muted");
   const search=el("input");
   search.type="search";search.value=filters.query||"";search.placeholder="搜索程序、路径或 PID";search.setAttribute("aria-label",search.placeholder);
   const sort=select("应用排序",[["cpu","按 CPU 占用"],["memory","按内存占用"],["name","按程序名"]],filters.sort||"cpu",value=>{filters.sort=value;paint();});
-  tools.append(search,sort,button("读取最新进程",async()=>{await refresh();}));box.append(tools,el("p","采样于 "+clock(sampledAt)+" · "+live.process.length+" 个进程","muted"));
+  tools.append(search,sort,button("读取最新进程",async()=>{await refresh();}));box.append(tools,status);
   const body=table(box,["应用","进程数","CPU","工作集"]);
   function paint() {
+    const apps=groupApps(live.process), sampledAt=live.process[0]?.cpuAt||samples.at(-1)?.time||Date.now();
+    status.textContent="采样于 "+clock(sampledAt)+" · "+live.process.length+" 个进程 · 按整机逻辑处理器容量计算";
     const needle=search.value.toLowerCase().trim();
     const visible=apps.filter(app=>[app.name,app.path,app.publisher,...app.processes.map(p=>String(p.pid))].some(s=>s.toLowerCase().includes(needle)));
     const key=sort.value;
@@ -121,6 +129,7 @@ function processPage(area) {
     if (!visible.length) row(body,[ready.has("process")?"没有匹配的应用":"进程清单读取失败，请刷新。"]);
   }
   search.oninput=()=>{filters.query=search.value;paint();};
+  refreshProcessTable=()=>{if (box.isConnected && !body.contains(document.activeElement)) paint();};
   area.append(box);paint();
 }
 
@@ -159,6 +168,12 @@ function monitorPage(area) {
     const readout=el("div",undefined,"wd-readout");
     readout.append(el("b",quantity(m.value(active.system),"").trim()),el("small",m.unit));
     box.append(readout,el("span",clock(active.time)+(chosenSample?" · 已选采样":" · 最近采样"),"muted"));
+    if (key==="cpu") {
+      box.append(el("p",cpuWindow(active.system)+" · 全部逻辑处理器的忙碌时间占比。前台约每 5 秒更新。","muted"));
+      if (Number.isFinite(active.system.cpuUtility)) {
+        box.append(el("p","CPU Utility "+quantity(active.system.cpuUtility,"%")+" · Windows 性能计数器最近一次读数，计入运行频率，可用于对照旧版任务管理器。","muted"));
+      }
+    }
     samplePlot(box,history,active,m.value,m.unit,Math.max(m.scale(active.system)||0,highest,1));
     const controls=el("div",undefined,"toolbar");
     if (peak) controls.append(button("查看峰值 · "+quantity(highest,m.unit),()=>{chosenSample=peak;render();}));
@@ -167,10 +182,10 @@ function monitorPage(area) {
   } else box.append(el("p","等待读取处理器和内存采样。","muted"));
   area.append(box);
   const ranks=card("采样时的 CPU 占用排名");
-  if (active) ranks.append(el("span",clock(active.time),"muted"));
+  if (active) ranks.append(el("span",clock(active.processTime||active.time),"muted"));
   if (!active?.apps.length) ranks.append(el("p","该时间点没有可读的进程 CPU 数据。","muted"));
   for (const app of active?.apps.slice(0,12)||[]) {
-    const line=el("div",undefined,"wd-row");line.append(button(app.name,()=>appDetails(app,active.time),"link"),el("small",quantity(app.cpu,"%")));
+    const line=el("div",undefined,"wd-row");line.append(button(app.name,()=>appDetails(app,active.processTime||active.time),"link"),el("small",quantity(app.cpu,"%")));
     ranks.append(line);
   }
   area.append(ranks);
@@ -299,5 +314,5 @@ function storagePage(area) {
     for (const file of files) row(body,[file.name,quantity(file.bytes/1048576,"MiB")]);
     if (!files.length) row(body,["未读到文件或目录"]);
   }
-  area.append(box,cleanupCard(drive),list);
+  area.append(box,deepStorageCard(drive),cleanupCard(drive),list);
 }
