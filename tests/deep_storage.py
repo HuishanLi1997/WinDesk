@@ -25,7 +25,7 @@ def inspect_volume(host, drive, root):
     for i in range(105):
         fixtures[f"Pages\\sample-{i:03}.dat"] = bytes([i])
     # A normal path that exceeds MAX_PATH on the mounted drive.
-    long_dir = "\\".join(["projects", *["long-directory-name-" + str(k) * 15 for k in range(9)]])
+    long_dir = "\\".join(["Projects", *["long-directory-name-" + str(k) * 15 for k in range(9)]])
     fixtures[long_dir + "\\长文件名.txt"] = b"long"
     for name, payload in fixtures.items():
         file = Path("\\\\?\\" + str(root / name))
